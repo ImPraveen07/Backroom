@@ -1,1 +1,65 @@
 
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare web files & Capacitor config
+        run: |
+          mkdir -p www
+          cp -r index.html Assets *.png *.js *.css *.mp3 *.json www/ 2>/dev/null || true
+          rm -f www/package.json www/capacitor.config.json
+          cat << 'EOF' > package.json
+          {
+            "name": "backroom-app",
+            "version": "1.0.0",
+            "dependencies": {
+              "@capacitor/core": "^6.0.0",
+              "@capacitor/android": "^6.0.0"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "^6.0.0"
+            }
+          }
+          EOF
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.impraveen07.backroom",
+            "appName": "Backroom",
+            "webDir": "www"
+          }
+          EOF
+
+      - name: Build Android APK
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Backroom-Debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
